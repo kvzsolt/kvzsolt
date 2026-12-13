@@ -40,7 +40,7 @@ focus:
   <img src="https://img.shields.io/badge/PostgreSQL-18181b?style=flat-square&logo=postgresql&logoColor=4169E1" alt="PostgreSQL" />
   <img src="https://img.shields.io/badge/Supabase_pgvector-18181b?style=flat-square&logo=supabase&logoColor=3ECF8E" alt="Supabase" />
   <img src="https://img.shields.io/badge/Docker-18181b?style=flat-square&logo=docker&logoColor=2496ED" alt="Docker" />
-  <img src="https://img.shields.io/badge/Linux_&_eBPF-18181b?style=flat-square&logo=linux&logoColor=FCC624" alt="Linux" />
+  <img src="https://img.shields.io/badge/Linux_%26_eBPF-18181b?style=flat-square&logo=linux&logoColor=FCC624" alt="Linux & eBPF" />
 </p>
 
 <sub>
