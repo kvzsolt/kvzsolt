@@ -28,6 +28,12 @@ focus:
 
 ---
 
+#### telemetry
+
+<p>
+  <img src="./assets/stats.svg" alt="GitHub telemetry for kvzsolt" width="100%" />
+</p>
+
 #### daily drivers
 
 <p>
