@@ -23,7 +23,7 @@
   <!-- Header -->
   <circle cx="28" cy="25" r="4" fill="#3ecf8e" />
   <text x="40" y="29" class="mono title">@kvzsolt // telemetry</text>
-  <text x="736" y="29" text-anchor="end" class="mono meta">scope: public · 2026-12-18</text>
+  <text x="736" y="29" text-anchor="end" class="mono meta">scope: public · 2026-12-19</text>
   <line x1="24" y1="44" x2="736" y2="44" stroke="#27272a" stroke-width="1" />
 
   <!-- Left Column: Activity & Footprint -->
