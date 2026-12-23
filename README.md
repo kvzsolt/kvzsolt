@@ -1,6 +1,6 @@
 ### hey, i'm zsolt
 
-Backend & AI systems engineer based in Hungary. Co-founder and tech lead at **[ForrásMentor](https://forrasmentor.hu)**, finishing my BSc in Computer Science Engineering, and mostly building things where data pipelines, LLM tool-use, or execution latency actually matter.
+Backend & AI systems engineer based in Hungary. Co-founder and Software Engineer at **[ForrásMentor](https://forrasmentor.hu)**, finishing my BSc in Computer Science Engineering, and mostly building things where data pipelines, LLM tool-use, or execution latency actually matter.
 
 ```yaml
 focus:
