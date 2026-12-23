@@ -38,9 +38,6 @@ focus:
 
 <p>
   <img src="https://img.shields.io/badge/Python-18181b?style=flat-square&logo=python&logoColor=3776AB" alt="Python" />
-  <img src="https://img.shields.io/badge/Rust-18181b?style=flat-square&logo=rust&logoColor=f97316" alt="Rust" />
-  <img src="https://img.shields.io/badge/TypeScript-18181b?style=flat-square&logo=typescript&logoColor=3178C6" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Java-18181b?style=flat-square&logo=openjdk&logoColor=e4e4e7" alt="Java" />
   <img src="https://img.shields.io/badge/FastAPI-18181b?style=flat-square&logo=fastapi&logoColor=009688" alt="FastAPI" />
   <img src="https://img.shields.io/badge/React-18181b?style=flat-square&logo=react&logoColor=61DAFB" alt="React" />
   <img src="https://img.shields.io/badge/PostgreSQL-18181b?style=flat-square&logo=postgresql&logoColor=4169E1" alt="PostgreSQL" />
