@@ -47,5 +47,4 @@ focus:
 </p>
 
 <sub>
-  <a href="https://forrasmentor.hu">forrasmentor.hu</a> · <a href="https://predictrecon.com">predictrecon.com</a>
-</sub>
+  <a href="https://forrasmentor.hu">forrasmentor.hu</a>
