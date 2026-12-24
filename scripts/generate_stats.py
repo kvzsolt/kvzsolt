@@ -1,20 +1,16 @@
-"""Generate a minimalist dark-slate GitHub telemetry SVG using pure stdlib."""
+"""Generate a minimalist dark-slate GitHub telemetry SVG with the GitHub CLI."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timedelta
 import html
 import json
+import logging
 import os
 from pathlib import Path
-import re
+import subprocess
 from typing import Any
-import urllib.error
-import urllib.request
-
-GITHUB_GRAPHQL_URL = "https://api.github.com/graphql"
-GITHUB_API_URL = "https://api.github.com"
 
 FALLBACK_COLORS: dict[str, str] = {
     "Python": "#3572A5",
@@ -31,83 +27,33 @@ FALLBACK_COLORS: dict[str, str] = {
     "Dockerfile": "#384d54",
 }
 
-VIEWER_QUERY = """
-query {
+ACTIVITY_QUERY = """
+query($from: DateTime!, $to: DateTime!) {
   viewer {
     login
-    repositories(
-      first: 100
-      ownerAffiliations: [OWNER, ORGANIZATION_MEMBER]
-      isFork: false
-      orderBy: {field: UPDATED_AT, direction: DESC}
-    ) {
-      totalCount
-      nodes {
-        languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
-          edges {
-            size
-            node {
-              name
-              color
-            }
-          }
-        }
-      }
-    }
-    contributionsCollection {
+    contributionsCollection(from: $from, to: $to) {
       totalCommitContributions
-      restrictedContributionsCount
       totalPullRequestContributions
-      totalIssueContributions
       contributionCalendar {
         totalContributions
-        weeks {
-          contributionDays {
-            contributionCount
-            date
-          }
-        }
+        weeks { contributionDays { contributionCount } }
       }
     }
   }
 }
 """
 
-USER_QUERY = """
-query($login: String!) {
-  user(login: $login) {
-    login
-    repositories(
-      first: 100
-      ownerAffiliations: OWNER
-      isFork: false
-      orderBy: {field: UPDATED_AT, direction: DESC}
-    ) {
+REPOS_QUERY = """
+query($after: String) {
+  viewer {
+    repositories(first: 25, after: $after, ownerAffiliations: [OWNER]) {
       totalCount
+      pageInfo { hasNextPage endCursor }
       nodes {
-        languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
-          edges {
-            size
-            node {
-              name
-              color
-            }
-          }
-        }
-      }
-    }
-    contributionsCollection {
-      totalCommitContributions
-      restrictedContributionsCount
-      totalPullRequestContributions
-      totalIssueContributions
-      contributionCalendar {
-        totalContributions
-        weeks {
-          contributionDays {
-            contributionCount
-            date
-          }
+        isFork
+        languages(first: 100) {
+          totalCount
+          edges { size node { name color } }
         }
       }
     }
@@ -143,118 +89,79 @@ class ProfileStats:
 
 
 class GitHubStatsCollector:
-    """Collects GitHub profile statistics via GraphQL with REST fallback."""
+    """Read owner-only repository statistics and the signed-in user's calendar."""
 
-    def __init__(self, username: str, token: str, use_viewer: bool) -> None:
+    def __init__(self, username: str) -> None:
         self.username = username
-        self.token = token
-        self.use_viewer = use_viewer
-
-    def collect(self) -> ProfileStats:
-        """Fetch stats via GraphQL first, falling back to REST if restricted."""
-        if self.token:
-            graphql_stats = self._try_graphql()
-            if graphql_stats is not None:
-                return graphql_stats
-        return self._collect_rest_fallback()
 
     def _request_json(
-        self,
-        url: str,
-        method: str = "GET",
-        payload: dict[str, Any] | None = None,
-    ) -> Any:
-        headers = {
-            "Accept": "application/vnd.github+json",
-            "User-Agent": f"{self.username}-profile-stats-generator",
-        }
-        if self.token:
-            headers["Authorization"] = f"Bearer {self.token}"
+        self, endpoint: str, payload: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        command = ["gh", "api", "--hostname", "github.com", endpoint]
+        if payload is None:
+            command.extend(["--jq", "{login, public_repos, owned_private_repos}"])
+        else:
+            command.extend(["--method", "POST", "--input", "-"])
 
-        data = json.dumps(payload).encode("utf-8") if payload is not None else None
-        req = urllib.request.Request(url, data=data, headers=headers, method=method)
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-
-    def _try_graphql(self) -> ProfileStats | None:
-        queries: list[tuple[str, dict[str, Any], str]] = []
-        if self.use_viewer:
-            queries.append((VIEWER_QUERY, {}, "public + private"))
-        queries.append((USER_QUERY, {"login": self.username}, "public"))
-
-        for query, variables, scope_label in queries:
-            try:
-                response = self._request_json(
-                    GITHUB_GRAPHQL_URL,
-                    method="POST",
-                    payload={"query": query, "variables": variables},
-                )
-            except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
-                continue
-
-            data = response.get("data") or {}
-            account = data.get("viewer") or data.get("user")
-            if not account:
-                continue
-            if account.get("login", "").lower() != self.username.lower():
-                continue
-
-            return self._parse_graphql_account(account, scope_label)
-        return None
-
-    def _parse_graphql_account(
-        self,
-        account: dict[str, Any],
-        scope_label: str,
-    ) -> ProfileStats:
-        repos_block = account.get("repositories") or {}
-        repo_count = int(repos_block.get("totalCount") or 0)
-
-        lang_totals: dict[str, int] = {}
-        lang_colors: dict[str, str] = {}
-        for repo in repos_block.get("nodes") or []:
-            if not repo:
-                continue
-            edges = (repo.get("languages") or {}).get("edges") or []
-            for edge in edges:
-                if not edge:
-                    continue
-                node = edge.get("node") or {}
-                name = node.get("name")
-                size = int(edge.get("size") or 0)
-                if not name or size <= 0:
-                    continue
-                lang_totals[name] = lang_totals.get(name, 0) + size
-                if node.get("color"):
-                    lang_colors[name] = node["color"]
-
-        contrib = account.get("contributionsCollection") or {}
-        commits = int(contrib.get("totalCommitContributions") or 0) + int(
-            contrib.get("restrictedContributionsCount") or 0
+        # Keep credentials out of command arguments and API error bodies out of logs.
+        env = os.environ.copy()
+        if token := env.pop("STATS_TOKEN", "").strip():
+            env["GH_TOKEN"] = token
+        result = subprocess.run(
+            command,
+            env=env,
+            input=json.dumps(payload) if payload else None,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
         )
-        prs = int(contrib.get("totalPullRequestContributions") or 0)
+        if result.returncode:
+            raise RuntimeError(f"gh api {endpoint} failed. Check GitHub CLI access.")
+        response = json.loads(result.stdout)
+        if response.get("errors"):
+            raise RuntimeError("GitHub returned incomplete profile data.")
+        return response
 
-        calendar = contrib.get("contributionCalendar") or {}
-        total_contributions = int(calendar.get("totalContributions") or (commits + prs))
+    def collect(self) -> ProfileStats:
+        """Only replace the public card with a verified, complete account snapshot."""
+        user = self._request_json("user")
+        if user["login"].casefold() != self.username.casefold():
+            raise RuntimeError("GitHub CLI is authenticated as a different user.")
+        if user.get("owned_private_repos") is None:
+            raise RuntimeError("GitHub did not provide the private repository count.")
+        repo_count = user["public_repos"] + user["owned_private_repos"]
+        shares, other_pct = self._language_shares(repo_count)
 
-        weekly_counts: list[int] = []
+        now = datetime.now(UTC).replace(microsecond=0)
+        start = (now - timedelta(days=364)).replace(hour=0, minute=0, second=0)
+        response = self._request_json(
+            "graphql",
+            {
+                "query": ACTIVITY_QUERY,
+                "variables": {"from": start.isoformat(), "to": now.isoformat()},
+            },
+        )
+        viewer = response["data"]["viewer"]
+        if viewer["login"].casefold() != self.username.casefold():
+            raise RuntimeError("Unexpected GitHub calendar owner.")
+        contrib = viewer["contributionsCollection"]
+        calendar = contrib["contributionCalendar"]
+        weekly_counts = []
         active_days = 0
-        for week in calendar.get("weeks") or []:
-            week_sum = 0
-            for day in week.get("contributionDays") or []:
-                count = int(day.get("contributionCount") or 0)
-                week_sum += count
-                if count > 0:
-                    active_days += 1
-            weekly_counts.append(week_sum)
+        for week in calendar["weeks"]:
+            counts = [day["contributionCount"] for day in week["contributionDays"]]
+            weekly_counts.append(sum(counts))
+            active_days += sum(count > 0 for count in counts)
 
-        shares, other_pct = self._compute_language_shares(lang_totals, lang_colors)
+        if sum(weekly_counts) != calendar["totalContributions"]:
+            raise RuntimeError("GitHub returned an incomplete contribution calendar.")
         return ProfileStats(
             username=self.username,
-            scope_label=scope_label,
-            total_contributions=total_contributions,
-            commits=commits,
-            pull_requests=prs,
+            scope_label="public + private",
+            total_contributions=calendar["totalContributions"],
+            commits=contrib["totalCommitContributions"],
+            pull_requests=contrib["totalPullRequestContributions"],
             repo_count=repo_count,
             active_days=active_days,
             weekly_counts=weekly_counts[-52:],
@@ -262,89 +169,42 @@ class GitHubStatsCollector:
             other_percentage=other_pct,
         )
 
-    def _collect_rest_fallback(self) -> ProfileStats:
-        user_info = self._request_json(f"{GITHUB_API_URL}/users/{self.username}")
-        repo_count = int(user_info.get("public_repos") or 0)
-
-        repos = self._request_json(
-            f"{GITHUB_API_URL}/users/{self.username}/repos?per_page=100&type=owner"
-        )
-        lang_totals: dict[str, int] = {}
-        for repo in repos:
-            if repo.get("fork"):
-                continue
-            lang_url = repo.get("languages_url")
-            if not lang_url:
-                continue
-            try:
-                repo_langs = self._request_json(lang_url)
-            except (urllib.error.URLError, TimeoutError):
-                continue
-            for name, size in repo_langs.items():
-                lang_totals[name] = lang_totals.get(name, 0) + int(size)
-
-        prs = 0
-        try:
-            pr_search = self._request_json(
-                f"{GITHUB_API_URL}/search/issues?q=author:{self.username}+type:pr"
+    def _language_shares(self, expected: int) -> tuple[list[LanguageShare], float]:
+        totals: dict[str, int] = {}
+        colors: dict[str, str] = {}
+        cursor = None
+        seen = 0
+        while True:
+            response = self._request_json(
+                "graphql", {"query": REPOS_QUERY, "variables": {"after": cursor}}
             )
-            prs = int(pr_search.get("total_count") or 0)
-        except (urllib.error.URLError, TimeoutError):
-            prs = 0
+            repos = response["data"]["viewer"]["repositories"]
+            if repos["totalCount"] != expected:
+                raise RuntimeError("GitHub CLI needs access to all owned repositories.")
+            seen += len(repos["nodes"])
+            for repo in repos["nodes"]:
+                # Forks count toward ownership but their upstream code skews the chart.
+                if repo["isFork"]:
+                    continue
+                languages = repo["languages"]
+                if len(languages["edges"]) != languages["totalCount"]:
+                    raise RuntimeError("GitHub returned incomplete language data.")
+                for edge in languages["edges"]:
+                    name = edge["node"]["name"]
+                    totals[name] = totals.get(name, 0) + edge["size"]
+                    if edge["node"]["color"]:
+                        colors[name] = edge["node"]["color"]
 
-        total_contribs, active_days, weekly_counts = self._scrape_public_calendar()
-        shares, other_pct = self._compute_language_shares(lang_totals, {})
+            page = repos["pageInfo"]
+            if not page["hasNextPage"]:
+                break
+            if not page["endCursor"] or page["endCursor"] == cursor or seen >= expected:
+                raise RuntimeError("Invalid GitHub repository page.")
+            cursor = page["endCursor"]
 
-        return ProfileStats(
-            username=self.username,
-            scope_label="public",
-            total_contributions=total_contribs,
-            commits=max(total_contribs - prs, 0),
-            pull_requests=prs,
-            repo_count=repo_count,
-            active_days=active_days,
-            weekly_counts=weekly_counts[-52:],
-            languages=shares,
-            other_percentage=other_pct,
-        )
-
-    def _scrape_public_calendar(self) -> tuple[int, int, list[int]]:
-        url = f"https://github.com/users/{self.username}/contributions"
-        req = urllib.request.Request(
-            url,
-            headers={"User-Agent": f"{self.username}-profile-stats-generator"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                page = resp.read().decode("utf-8", errors="ignore")
-        except (urllib.error.URLError, TimeoutError):
-            return 0, 0, [0] * 52
-
-        total_match = re.search(
-            r"([\d,]+)\s+contributions?\s+in\s+the\s+last\s+year",
-            page,
-            flags=re.IGNORECASE,
-        )
-        total_contribs = (
-            int(total_match.group(1).replace(",", "")) if total_match else 0
-        )
-
-        day_levels: list[tuple[str, int]] = []
-        for tag in re.findall(r"<td[^>]*ContributionCalendar-day[^>]*>", page):
-            date_m = re.search(r'data-date="([^"]+)"', tag)
-            level_m = re.search(r'data-level="(\d+)"', tag)
-            if date_m and level_m:
-                day_levels.append((date_m.group(1), int(level_m.group(1))))
-
-        day_levels.sort(key=lambda item: item[0])
-        active_days = sum(1 for _, lvl in day_levels if lvl > 0)
-
-        weekly_counts: list[int] = []
-        for idx in range(0, len(day_levels), 7):
-            chunk = day_levels[idx : idx + 7]
-            weekly_counts.append(sum(lvl for _, lvl in chunk))
-
-        return total_contribs, active_days, weekly_counts or [0] * 52
+        if seen != expected:
+            raise RuntimeError("GitHub returned an incomplete repository list.")
+        return self._compute_language_shares(totals, colors)
 
     @staticmethod
     def _compute_language_shares(
@@ -379,7 +239,7 @@ class StatsSVGRenderer:
     HEIGHT = 216
 
     def render(self, stats: ProfileStats) -> str:
-        updated_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        updated_str = datetime.now(UTC).strftime("%Y-%m-%d")
         scope_safe = html.escape(stats.scope_label)
         user_safe = html.escape(stats.username)
 
@@ -423,7 +283,7 @@ class StatsSVGRenderer:
   <text x="36" y="117" class="mono stat-val">{stats.total_contributions:,}</text>
 
   <rect x="194" y="76" width="158" height="52" rx="6" fill="#27272a" fill-opacity="0.4" />
-  <text x="206" y="95" class="sans stat-label">Repositories</text>
+  <text x="206" y="95" class="sans stat-label">Owned repositories</text>
   <text x="206" y="117" class="mono stat-val">{stats.repo_count:,}</text>
 
   <rect x="24" y="138" width="158" height="52" rx="6" fill="#27272a" fill-opacity="0.4" />
@@ -538,28 +398,18 @@ class StatsSVGRenderer:
 
 def main() -> None:
     username = os.environ.get("GITHUB_USER", "kvzsolt").strip() or "kvzsolt"
-    stats_token = os.environ.get("STATS_TOKEN", "").strip()
-    github_token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if os.environ.get("GITHUB_ACTIONS") and not os.environ.get("STATS_TOKEN", "").strip():
+        logging.warning("STATS_TOKEN is missing. Keeping the last verified stats card.")
+        return
 
-    token = stats_token or github_token
-    use_viewer = bool(stats_token)
-
-    collector = GitHubStatsCollector(
-        username=username,
-        token=token,
-        use_viewer=use_viewer,
-    )
-    stats = collector.collect()
+    stats = GitHubStatsCollector(username).collect()
     svg_content = StatsSVGRenderer().render(stats)
-
     output_path = Path("assets/stats.svg")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(svg_content, encoding="utf-8")
-    print(
-        f"Generated {output_path} for @{username} "
-        f"(scope={stats.scope_label}, repos={stats.repo_count}, contribs={stats.total_contributions})"
-    )
+    logging.info("Generated %s with %d owned repositories.", output_path, stats.repo_count)
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     main()

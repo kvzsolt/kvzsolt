@@ -17,11 +17,11 @@ focus:
 - **[ForrásMentor](https://forrasmentor.hu)** — AI-driven grant discovery and public procurement matching platform.
 - **[PredictRecon](https://predictrecon.com)** — cross-market trader intelligence and automated execution infrastructure for prediction markets.
 
-#### public repos worth a look
+#### repos worth a look
 
 | repo | what it is |
 | :--- | :--- |
-| **[cipher-bridge](https://github.com/kvzsolt/cipher-bridge)** | eBPF-powered TLS visibility, network intrusion detection & kernel runtime correlation |
+| **[cipher-bridge](https://github.com/kvzsolt/cipher-bridge)** *(temporarily private)* | eBPF-powered TLS visibility, network intrusion detection & kernel runtime correlation |
 | **[Polymarket-Copy-Trading-Bot-Python](https://github.com/kvzsolt/Polymarket-Copy-Trading-Bot-Python)** | Standalone, self-hosted Lite sizing & order-execution engine detached from PredictRecon |
 | **[polymarket_mcp](https://github.com/kvzsolt/polymarket_mcp)** | Quantitative Polymarket MCP server for agentic market research |
 | **[Solana-Web3-MCP-Server](https://github.com/kvzsolt/Solana-Web3-MCP-Server)** | Model Context Protocol server exposing Solana RPC & wallet tools to AI clients |
