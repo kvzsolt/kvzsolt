@@ -23,7 +23,7 @@
   <!-- Header -->
   <circle cx="28" cy="25" r="4" fill="#3ecf8e" />
   <text x="40" y="29" class="mono title">@kvzsolt // telemetry</text>
-  <text x="736" y="29" text-anchor="end" class="mono meta">scope: public · 2026-12-23</text>
+  <text x="736" y="29" text-anchor="end" class="mono meta">scope: public · 2026-12-24</text>
   <line x1="24" y1="44" x2="736" y2="44" stroke="#27272a" stroke-width="1" />
 
   <!-- Left Column: Activity & Footprint -->
@@ -31,15 +31,15 @@
 
   <rect x="24" y="76" width="158" height="52" rx="6" fill="#27272a" fill-opacity="0.4" />
   <text x="36" y="95" class="sans stat-label">Contributions (1y)</text>
-  <text x="36" y="117" class="mono stat-val">1,677</text>
+  <text x="36" y="117" class="mono stat-val">1,673</text>
 
   <rect x="194" y="76" width="158" height="52" rx="6" fill="#27272a" fill-opacity="0.4" />
   <text x="206" y="95" class="sans stat-label">Repositories</text>
-  <text x="206" y="117" class="mono stat-val">9</text>
+  <text x="206" y="117" class="mono stat-val">8</text>
 
   <rect x="24" y="138" width="158" height="52" rx="6" fill="#27272a" fill-opacity="0.4" />
   <text x="36" y="157" class="sans stat-label">Commits / PRs (1y)</text>
-  <text x="36" y="179" class="mono stat-val">1,517 / 80</text>
+  <text x="36" y="179" class="mono stat-val">1,514 / 80</text>
 
   <rect x="194" y="138" width="158" height="52" rx="6" fill="#27272a" fill-opacity="0.4" />
   <text x="206" y="157" class="sans stat-label">Active Days (1y)</text>
@@ -130,6 +130,6 @@
   <rect x="709.65" y="188.00" width="3.77" height="4.00" rx="1" fill="#3ecf8e" fill-opacity="0.36" />
   <rect x="714.92" y="188.00" width="3.77" height="4.00" rx="1" fill="#3ecf8e" fill-opacity="0.36" />
   <rect x="720.19" y="190.00" width="3.77" height="2.00" rx="1" fill="#27272a" fill-opacity="1" />
-  <rect x="725.46" y="188.00" width="3.77" height="4.00" rx="1" fill="#3ecf8e" fill-opacity="0.38" />
-  <rect x="730.73" y="190.00" width="3.77" height="2.00" rx="1" fill="#27272a" fill-opacity="1" />
+  <rect x="725.46" y="188.00" width="3.77" height="4.00" rx="1" fill="#3ecf8e" fill-opacity="0.37" />
+  <rect x="730.73" y="188.00" width="3.77" height="4.00" rx="1" fill="#3ecf8e" fill-opacity="0.35" />
 </svg>
